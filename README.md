@@ -1,6 +1,41 @@
-# 声屿调音台
+# 声屿调音台 · Shengyu Mixer
 
-在这台电脑上双击 **启动调音台.cmd**，浏览器会自动打开 [本机网页](http://127.0.0.1:8765/)。使用期间保留命令窗口，结束后关闭该窗口。建议使用新版 Edge 或 Chrome。网页使用本机 Python 服务，需要通过启动器访问。
+在电脑上打开一首歌，分离**人声、鼓组、贝斯、吉他、钢琴和其他伴奏**。可以把主唱调轻一点，独听贝斯，在雨声中练唱，或把单轨下载到自己的音频工作站。歌曲由本机处理。
+
+Local browser-based audio mixer with six-stem Demucs separation, stereo waveforms, independent tempo and pitch controls, and mix or stem export in 12 formats. The interface is in Simplified Chinese.
+
+![声屿调音台的播放器、六轨推子和环境音](调音台预览.png)
+
+| 功能 | 可用时间 |
+| --- | --- |
+| 真实双声道波形、0.5×–2× 倍速、±12 半音变调、环境音、混音导出 | 导入完成 |
+| 伴唱平衡、六轨音量、静音、独听、单轨导出 | 分离完成 |
+| 鼓组改编、主旋律重奏 | 分离完成后手动开启，实验阶段不保证效果 |
+
+## 快速开始
+
+已在 Windows x64、Python 3.12 和 Chromium 上测试。分轨使用 CPU，无需独立显卡。完整功能依赖本机 Python 服务，直接打开 HTML 或仅部署到 GitHub Pages 无法运行分轨和导出。
+
+1. 安装 [Python 3.12 x64](https://www.python.org/downloads/windows/) 和带有 `rubberband` 滤镜的 [FFmpeg 完整版](https://ffmpeg.org/download.html)。将含有 `ffmpeg.exe`、`ffprobe.exe` 的目录加入 PATH。
+2. 在 GitHub 选择 **Code → Download ZIP**，解压到有写入权限的文件夹。也可以在 PowerShell 里执行下方命令。
+3. 双击 **启动调音台.cmd**。首次启动会在项目目录中创建虚拟环境并安装依赖，首次分轨会下载并校验约 52 MiB 的模型文件。完成后可离线使用。使用期间保留命令窗口，退出时关闭它。
+
+```powershell
+git clone https://github.com/paopao-bubble/shengyu-mixer.git
+Set-Location shengyu-mixer
+.\启动调音台.cmd
+```
+
+如需手动安装，可在项目目录运行以下命令。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe separate.py
+.\.venv\Scripts\python.exe server.py
+```
+
+浏览器会自动打开 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。建议使用新版 Edge 或 Chrome。
 
 ## 试调一首歌
 
@@ -24,9 +59,32 @@
 - 六轨分离采用 [Demucs htdemucs_6s](https://github.com/facebookresearch/demucs)。各轨为模型估计，可能有串音，钢琴尤其容易和其他乐器混在一起。**其他** 也包括重建残差。没有对应乐器的歌曲可能得到接近静音的轨道。
 - 播放用 Web Audio 和 Signalsmith Stretch，导出用 FFmpeg 和 Rubber Band。极端变速、变调或大音量时，实时监听和导出的音色、峰值可能略有不同。
 
-## 本机文件与维护
+## 本机文件与常见问题
 
 - 服务仅监听 127.0.0.1。歌曲在本机处理。解码后的音频、封面、分轨及改编缓存放在 `.cache`。重新导入相同内容会复用已完成的结果。下次启动时清理超过七天的歌曲目录。关闭服务后可以手动清空缓存。三分钟歌曲的原曲和六轨 WAV 约占 394 MiB，另有改编文件。
-- 当前电脑已配置 `.venv` 和 `.models`。这些本机文件不进入 Git。换电脑时需要 Windows x64、Python 3.12、带 rubberband 滤镜的 FFmpeg 及 ffprobe，首次安装和下载模型需要联网。启动器会尝试创建虚拟环境并安装 requirements.txt。可用 `.venv\Scripts\python.exe separate.py` 预下载和校验模型。
-- 环境音由 `make_media.py` 和 `synth.py` 生成，已包含在项目中。界面使用 Lucide 图标和 Signalsmith Stretch 1.3.2，授权文件随 public 目录提供。
-- 在项目中运行 `.venv\Scripts\python.exe -m unittest -v` 检查导入与导出。在 PowerShell 中先执行 `$env:TEST_DEMUCS='1'` 可一并验证分轨重建。
+- **分离失败**。检查网络、可用内存及磁盘空间。先运行 `.\.venv\Scripts\python.exe separate.py` 检查模型下载。模型保存在 `.models`。浏览器会同时加载六轨音频，内存不足时请先截取较短的片段。
+- **导出失败**。在 PowerShell 运行 `ffmpeg -hide_banner -filters | Select-String rubberband` 检查变速变调支持。用 `ffmpeg -hide_banner -encoders` 检查所选编码器，部分精简构建缺少 libmp3lame、libvorbis 或 libopus。
+- **隐私**。本地服务面向单用户使用，请勿将端口直接暴露到公网。向项目反馈问题时请勿上传私人音频、缓存或凭据。
+
+## 开发与测试
+
+| 文件 | 用途 |
+| --- | --- |
+| `server.py` | 本机服务、音频解码、缓存、混音和编码 |
+| `separate.py` | 模型校验、分段推理和音轨重建 |
+| `public/` | 播放器、混音控制、波形、环境音预设 |
+| `arrange.py`、`synth.py`、`make_media.py` | 实验性改编和环境音生成 |
+
+在 PowerShell 执行下列测试。波形测试需安装 Node.js，运行网页本身无需 Node.js。
+
+```powershell
+node --test test_waveform.mjs
+$env:TEST_DEMUCS = '1'
+.\.venv\Scripts\python.exe -m unittest -v
+```
+
+默认使用仓库内的环境音测试分离。将 `TEST_AUDIO` 设为你有权使用的本地音频路径可测试其他文件。省略 `TEST_DEMUCS` 可跳过模型测试。
+
+## 授权与致谢
+
+项目原创代码及合成环境音采用 [MIT 许可证](LICENSE)。第三方组件保留各自的授权条款，详见 [第三方声明](THIRD_PARTY.md)。导入歌曲的相关权利由原权利人保留。

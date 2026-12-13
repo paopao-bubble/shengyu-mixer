@@ -5,3 +5,15 @@
 __pycache__/
 *.log
 node_modules/
+.env
+.env.*
+*.py[cod]
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.part
+*.th
+*.pth
+*.pt

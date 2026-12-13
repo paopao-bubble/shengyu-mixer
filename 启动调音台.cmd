@@ -2,14 +2,13 @@
 setlocal
 cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
-if not exist "%PY%" (
-    set "RUNTIME=%APPDATA%\uv\python\cpython-3.12.12-windows-x86_64-none\python.exe"
-    call :create
-    if errorlevel 1 goto failed
-)
 where ffmpeg >nul 2>&1 || set "PATH=%PATH%;%USERPROFILE%\tools\ffmpeg\bin"
 where ffmpeg >nul 2>&1 || goto missing
 where ffprobe >nul 2>&1 || goto missing
+if not exist "%PY%" (
+    call :create
+    if errorlevel 1 goto failed
+)
 "%PY%" -c "import importlib.util as u;assert all(u.find_spec(k) for k in 'flask numpy scipy soundfile torch torchaudio demucs'.split())" >nul 2>&1
 if errorlevel 1 (
     "%PY%" -m pip install --timeout 120 -r requirements.txt
@@ -20,12 +19,19 @@ echo Starting Sound Desk... Keep this window open.
 if errorlevel 1 goto failed
 exit /b 0
 :create
-if exist "%RUNTIME%" (
-    "%RUNTIME%" -m venv .venv
-) else (
+py -3.12 -V >nul 2>&1
+if not errorlevel 1 (
     py -3.12 -m venv .venv
+    exit /b
 )
-exit /b %errorlevel%
+for /d %%D in ("%APPDATA%\uv\python\cpython-3.12*-windows-x86_64-none") do (
+    if exist "%%~fD\python.exe" (
+        "%%~fD\python.exe" -m venv .venv
+        exit /b
+    )
+)
+echo Install Python 3.12 x64 with the Windows launcher.
+exit /b 1
 :missing
 echo FFmpeg and FFprobe are required.
 :failed
