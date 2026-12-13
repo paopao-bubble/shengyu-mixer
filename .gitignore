@@ -1,0 +1,7 @@
+.venv/
+.models/
+.cache/
+.qa/
+__pycache__/
+*.log
+node_modules/

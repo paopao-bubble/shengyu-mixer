@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="application-name" content="sound-desk">
+  <meta name="theme-color" content="#101113">
+  <title>声屿调音台</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav>
+  <h1><img src="logo.svg" alt="">声屿调音台</h1>
+  <div class="actions">
+    <button id="reset" class="plain" title="重置所有调节"><i data-i="rotate-ccw"></i><span>重置</span></button>
+    <button id="open"><i data-i="upload"></i>导入音乐</button>
+    <button id="save" class="gold" disabled><i data-i="download"></i><span>导出音频</span></button>
+    <input id="file" type="file" accept="audio/*" hidden>
+  </div>
+</nav></header>
+<main>
+<button id="start" disabled>
+  <span class="fileIcon"><i data-i="folder-open"></i></span>
+  <strong>点击选择音乐，或将文件拖到这里</strong>
+  <span id="fileHint">在本机分离人声和乐器</span>
+</button>
+<section class="player" hidden>
+  <div class="player-top">
+    <div class="song">
+      <div id="art"><i data-i="disc-3"></i></div>
+      <div class="info">
+        <div class="title"><strong id="title"></strong><small id="tag"></small></div>
+        <div id="artist">正在载入音频…</div>
+      </div>
+    </div>
+    <div class="transport">
+      <button class="plain seek" id="back" title="后退 10 秒" aria-label="后退 10 秒"><i data-i="rotate-ccw"></i><b>10</b></button>
+      <button id="play" class="gold" aria-label="播放" title="播放 / 暂停（空格）" disabled><i data-i="play"></i></button>
+      <button class="plain seek" id="next" title="前进 10 秒" aria-label="前进 10 秒"><i data-i="rotate-ccw"></i><b>10</b></button>
+    </div>
+    <div class="output">
+      <button id="loop" class="plain" title="单曲循环" aria-label="单曲循环" aria-pressed="false"><i data-i="repeat"></i></button>
+      <div class="divider"></div>
+      <button id="volume" class="plain" title="主音量静音" aria-label="主音量静音"><i data-i="volume-2"></i></button>
+      <input id="master" aria-label="主音量" type="range" value="85">
+      <output for="master">85%</output>
+    </div>
+  </div>
+  <div class="wave" id="wave" title="左右声道采样峰值，显示变调和限幅前的混音">
+    <canvas id="unplayed"></canvas><canvas id="played"></canvas><div id="cursor"></div>
+    <input type="range" aria-label="播放进度" id="timeline" value="0" step=".01" max="1">
+  </div>
+  <div class="time"><span id="elapsed">00:00</span><div></div><span id="waveLabel"></span><div></div><span id="duration">00:00</span></div>
+</section>
+<div class="deck">
+  <section class="base">
+    <h2><i data-i="sliders-horizontal"></i>基础调节</h2>
+    <div class="scales">
+      <div class="scale">
+        <label for="rate">倍速<output for="rate">1.0×</output></label>
+        <input id="rate" aria-label="倍速" type="range" min=".5" max="2" step=".05" value="1">
+        <div class="labels"><span>0.5×</span><span>1.0×</span><span>1.5×</span><span>2.0×</span></div>
+      </div>
+      <div class="scale">
+        <label for="pitch">变调<output for="pitch">正常</output></label>
+        <input id="pitch" aria-label="变调" type="range" min="-12" max="12" value="0">
+        <div class="labels"><span>-12</span><span>-6</span><span>正常</span><span>+6</span><span>+12</span></div>
+      </div>
+      <div class="scale">
+        <label for="balance">伴唱<output for="balance">原唱</output></label>
+        <input id="balance" aria-label="伴唱" type="range" min="-100" max="100" value="0">
+        <div class="labels"><span>纯人声</span><span>原唱</span><span>纯伴奏</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="mixer">
+    <h2><i data-i="sliders-vertical"></i>多音轨调节 <small id="status">等待导入</small>
+      <button id="split" class="plain" hidden>开始分离</button>
+      <div class="legend"><b>M</b> 静音 <b>S</b> 独听</div>
+    </h2>
+    <div id="tracks"></div>
+    <div id="progress" hidden><div></div></div>
+  </section>
+</div>
+<section class="ambience">
+  <h2><i data-i="headphones"></i>环境音
+    <div class="ambient-level"><label for="ambient">音量</label><input id="ambient" type="range" value="30" aria-label="环境音量"><output for="ambient">30%</output></div>
+  </h2>
+  <div id="scenes"></div>
+</section>
+<section class="lab">
+  <h2><i data-i="flask-conical"></i>改编实验 <small>实验阶段不保证效果</small></h2>
+  <div class="options">
+    <div><h3>变曲风<span>使用合成鼓组重新编排</span></h3>
+      <div data-track="drums"><button value="" aria-pressed="true">原版</button><button value="dance">DJ 舞曲</button><button value="swing">R&amp;B 律动</button></div>
+    </div>
+    <div><h3>变乐器<span>用合成音色重奏人声旋律</span></h3>
+      <div data-track="vocals"><button value="" aria-pressed="true">原唱</button><button value="piano">钢琴</button><button value="box">八音盒</button></div>
+    </div>
+  </div>
+</section>
+<footer>仅在本机处理<span>·</span>将音乐文件拖入页面即可导入</footer>
+</main>
+<dialog id="exportDialog" aria-labelledby="exportHeading">
+  <form id="exportForm">
+    <h2 id="exportHeading"><i data-i="download"></i>导出音频<button id="closeDialog" class="plain" type="button" aria-label="关闭"><i data-i="x"></i></button></h2>
+    <label for="source">导出内容</label>
+    <select id="source"><option value="mix">当前混音</option></select>
+    <p id="explain"></p>
+    <label for="format">文件格式</label>
+    <select id="format"></select>
+    <p id="spec"></p>
+    <button class="gold" id="confirm" type="submit"><i data-i="download"></i>导出并下载</button>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>松开鼠标，导入音乐</div>
+<script type="module" src="app.js"></script>
+</body></html>
