@@ -172,3 +172,13 @@ dialog p{color:var(--dim);font-size:13px;margin:8px 0 20px}
  #fileHint{font-size:12px;max-width:235px}
  .time{gap:7px}
 }
+
+.fine,#tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.fine{border-top:1px solid #ffffff12;margin-top:12px;padding-top:12px;font-size:12px;color:#bebec7}
+.fine button,.fine input,.fine select{height:31px;padding:0 9px;background:#292a30;color:#eee;border:1px solid #43444c;border-radius:7px;font-size:12px}
+.fine input{width:82px;padding:0 4px;font-variant-numeric:tabular-nums}
+#localGain{width:54px}
+.fine button[aria-pressed=true]{color:var(--gold);border-color:#ffcb5588;background:#ffcb5512}
+#stored{margin-left:auto;color:#aaaab3;font-size:12px}
+#region{position:absolute;inset-block:0;background:#ffcb552b;border-inline:2px solid var(--gold);pointer-events:none}
+.wave.picking #timeline{cursor:crosshair;touch-action:none}

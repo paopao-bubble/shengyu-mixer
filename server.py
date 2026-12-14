@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 import webbrowser
+import zipfile
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_file
@@ -204,14 +205,20 @@ def export(key):
     body = request.get_json()
     ext = body.get('format', 'wav')
     source = body.get('source', 'mix')
-    if not isinstance(ext, str) or ext not in FORMATS or source not in ['mix', *KEYS]:
+    if not isinstance(ext, str) or ext not in FORMATS or source not in ['mix', 'bundle', *KEYS]:
         return jsonify(error='请选择有效的音轨与导出格式'), 400
     if (source != 'mix' or body.get('split')) and not (d / MARKER).is_file():
         return jsonify(error='请先完成音轨分离'), 409
     mime, _, sample_rate, codec = FORMATS[ext]
     dest = CACHE / (uuid.uuid4().hex + '.' + ext)
     try:
-        if source != 'mix':
+        if source == 'bundle':
+            dest = dest.with_suffix('.zip')
+            mime, ext = 'application/zip', 'zip'
+            with zipfile.ZipFile(dest, 'w') as archive:
+                for track in KEYS:
+                    archive.write(d / (track + '.wav'), track + '.wav')
+        elif source != 'mix':
             # Direct stem export bypasses every mixer control and optional arrangement.
             args = ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', d / (source + '.wav'), '-map', '0:a:0']
             peak = json.loads((d / MARKER).read_text(encoding='utf8'))[source]
@@ -221,7 +228,8 @@ def export(key):
                 args += ['-af', f'volume={0.999/peak}']
         else:
             args = mix_command(d, body)
-        run(args + ['-ar', sample_rate, '-ac', 2, '-c:a', *codec, dest], timeout=600)
+        if source != 'bundle':
+            run(args + ['-ar', sample_rate, '-ac', 2, '-c:a', *codec, dest], timeout=600)
         response = send_file(dest, as_attachment=True, mimetype=mime, download_name=f'{source}.{ext}')
         response.direct_passthrough = False
         response.call_on_close(lambda: dest.unlink(missing_ok=True))
@@ -240,6 +248,12 @@ def mix_command(d, body):
     tracks = KEYS if body['split'] else ['mix']
     args = ['ffmpeg', '-nostdin', '-v', 'error', '-y']
     fx = []
+    region = body.get('region')
+    if region:
+        begin = number(region['a'], 0, 601)
+        end = number(region['b'], begin, 601)
+        if begin >= end:
+            raise ValueError()
     for i, track in enumerate(tracks):
         path = d / (track + '.wav')
         mode = body.get('modes', {}).get(track)
@@ -247,7 +261,13 @@ def mix_command(d, body):
             path = d / ('alt32-' + mode + '.wav')
         args += ['-i', path]
         gain = number(body['levels'][i], 0, 1.5)
-        fx.append(f'[{i}:a]volume={gain}[t{i}]')
+        effect = f'volume={gain}'
+        if region:
+            local = number(region['levels'][i], 0, 2.25)
+            if local != 1:
+                effect += (f",aeval=exprs='val(ch)*if(between(n,{round(begin*44100)},"
+                           f"{round(end*44100)-1}),{local},1)':c=same")
+        fx.append(f'[{i}:a]{effect}[t{i}]')
     graph = ''.join(f'[t{i}]' for i in range(len(tracks)))
     graph += f'amix=inputs={len(tracks)}:normalize=0'
     if pitch or rate != 1:
@@ -257,7 +277,10 @@ def mix_command(d, body):
         fx.append(graph + '[music]')
         fx.append(f'[{len(tracks)}:a]volume={number(body["ambient"], 0, 1)}[bg]')
         graph = '[music][bg]amix=inputs=2:duration=first:normalize=0'
-    fx.append(graph + f',volume={volume},alimiter=limit=0.98:level=0:latency=1[out]')
+    graph += f',volume={volume},alimiter=limit=0.98:level=0:latency=1'
+    if region and body.get('selectionOnly'):
+        graph += f',atrim=start={begin/rate}:end={end/rate},asetpts=PTS-STARTPTS'
+    fx.append(graph + '[out]')
     return args + ['-filter_complex', ';'.join(fx), '-map', '[out]']
 
 
@@ -268,7 +291,7 @@ if __name__ == '__main__':
             if path.is_dir() and re.fullmatch('[a-f0-9]{64}', path.name):
                 shutil.rmtree(path, ignore_errors=True)
             elif path.is_file() and re.fullmatch(r'[a-f0-9]{32}', path.stem) and (
-                    not path.suffix or path.suffix[1:] in FORMATS):
+                    not path.suffix or path.suffix == ".zip" or path.suffix[1:] in FORMATS):
                 path.unlink(missing_ok=True)
     url = 'http://127.0.0.1:8765/'
     if not os.environ.get('NO_BROWSER'):

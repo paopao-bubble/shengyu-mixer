@@ -12,6 +12,21 @@ ambient.connect(master)
 music.connect(master)
 master.connect(limiter).connect(ctx.destination)
 
+let region
+function scheduleRegion(){
+  const now=ctx.currentTime
+  const position=audio.position
+  sources.forEach(({local},i)=>{
+    const gain=local.gain
+    gain.cancelScheduledValues(now)
+    const level=region?.levels[i] ?? 1
+    const inside=region && position>=region.a && position<region.b
+    gain.setValueAtTime(inside?level:1,now)
+    if(!region || region.loop)return
+    if(position<region.a)gain.setValueAtTime(level,now+(region.a-position)/speed)
+    if(position<region.b)gain.setValueAtTime(1,now+(region.b-position)/speed)
+  })
+}
 let stretch, loadingStretch, sources = [], bg, start, offset = 0, speed = 1, buffers = [], env
 let levels = [], transposition = 0
 let volume = 1, bgGain = 0
@@ -61,10 +76,19 @@ export const audio = {
     return ctx.decodeAudioData(await response.arrayBuffer())
   },
   get playing() { return sources.length>0 },
-  get waveform() { return {buffers,levels,volume,bg:env,bgGain,speed} },
+  get waveform() { return {region,buffers,levels,volume,bg:env,bgGain,speed} },
   get duration() { return buffers[0]?.duration || 0 },
   get position() {
-    return Math.min(this.duration,offset+(this.playing ? (ctx.currentTime-start)*speed : 0))
+    const current=offset+(this.playing ? (ctx.currentTime-start)*speed : 0)
+    if(region?.loop && current>=region.b)return region.a+(current-region.a)%(region.b-region.a)
+    return Math.min(this.duration,current)
+  },
+  setRegion(next){
+    const resume=this.playing
+    if(resume)this.pause()
+    region=next
+    if(region?.loop && (offset<region.a || offset>=region.b))offset=region.a
+    if(resume)this.play()
   },
   async resume() {
     await ctx.resume()
@@ -84,18 +108,26 @@ export const audio = {
     sources=buffers.map((buffer,i)=>{
       const gain=ctx.createGain()
       gain.gain.value=levels[i] ?? 1
-      gain.connect(music)
+      const local=ctx.createGain()
+      gain.connect(local).connect(music)
       const node=source(buffer,gain)
       node.playbackRate.value=speed
+      if(region?.loop){
+        node.loop=true
+        node.loopStart=region.a
+        node.loopEnd=region.b
+      }
       node.start(start,offset)
-      return {node,gain}
+      return {node,gain,local}
     })
+    scheduleRegion()
     beginAmbient()
   },
   seek(seconds){
     const resume=this.playing
     this.pause()
     offset=Math.max(0,Math.min(this.duration,seconds))
+    if(region?.loop && (offset<region.a || offset>=region.b))offset=region.a
     if(resume) this.play()
   },
   replace(list){
@@ -112,6 +144,7 @@ export const audio = {
     speed=rate
     transposition=pitch
     sources.forEach(s=>s.node.playbackRate.value=speed)
+    scheduleRegion()
     if(retime)beginAmbient()
     if(!stretch && ctx.state==='running' && (pitch || rate!==1)){
       prepareStretch().catch(()=>window.dispatchEvent(new Event('stretcherror')))

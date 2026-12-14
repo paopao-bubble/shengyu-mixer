@@ -1,11 +1,11 @@
 // The time axis is always the original song timeline. Accumulate actual stereo
 // PCM extrema, including every sample. Work in batches so seeking stays responsive.
-export async function envelope(buffers, gains, volume, bg, bgGain, rate, count, stale) {
+export async function envelope(buffers, gains, volume, bg, bgGain, rate, count, stale, region) {
   const n=buffers[0].length
   const mins=new Float32Array(count).fill(Infinity)
   const maxes=new Float32Array(count).fill(-Infinity)
   const channels=b=>[b.getChannelData(0),b.getChannelData(b.numberOfChannels-1)]
-  const tracks=buffers.map((b,i)=>[...channels(b),gains[i]]).filter(t=>t[2])
+  const tracks=buffers.map((b,i)=>[...channels(b),gains[i],region?.levels[i] ?? 1]).filter(t=>t[2])
   const ambience=bg && bgGain ? channels(bg) : null
   const size=32768
   const left=new Float32Array(size),right=new Float32Array(size)
@@ -13,10 +13,13 @@ export async function envelope(buffers, gains, volume, bg, bgGain, rate, count, 
   for(let start=0;start<n;start+=size){
     const len=Math.min(size,n-start)
     left.fill(0);right.fill(0)
-    for(const [l,r,g] of tracks){
+    for(const [l,r,g,level] of tracks){
+      const a=region ? Math.round(region.a*44100)-start : len
+      const b=region ? Math.round(region.b*44100)-start : len
       for(let j=0;j<len;j++){
-        left[j]+=l[start+j]*g
-        right[j]+=r[start+j]*g
+        const gain=j>=a && j<b ? g*level : g
+        left[j]+=l[start+j]*gain
+        right[j]+=r[start+j]*gain
       }
     }
     if(ambience){
@@ -57,7 +60,7 @@ export function timeline(container,base,played){
       const w=container.clientWidth,h=container.clientHeight
       if(!w || !h)return
       const count=Math.min(data.buffers[0].length,Math.floor(w/2))
-      const result=await envelope(data.buffers,data.levels,data.volume,data.bg,data.bgGain,data.speed,count,()=>id!==generation)
+      const result=await envelope(data.buffers,data.levels,data.volume,data.bg,data.bgGain,data.speed,count,()=>id!==generation,data.region)
       if(!result || id!==generation)return
       clearTimeout(notice)
       const {mins,maxes}=result
