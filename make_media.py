@@ -11,6 +11,8 @@ rng = np.random.default_rng(23)
 
 
 def environment(key):
+    if key in ('rain', 'stream'):
+        raise ValueError('Field recordings are maintained separately')
     t = clock(18)
     buf = np.zeros((len(t),2))
     def breeze(lo, hi, level):
@@ -27,19 +29,6 @@ def environment(key):
         breeze(40,400,.5+.5*swell)
         breeze(360,2500,.16+.65*swell)
         breeze(1800,6800,.32*swell**2)
-    if key == 'rain':
-        breeze(120,2300,.4)
-        breeze(1200,9500,.26)
-        def drop():
-            x = clock(.03)
-            return np.sin(TAU*rand(900,4100)*x*(1+18*x))*rand(.2,1.7)*np.exp(-230*x)
-        scatter(4800,drop)
-    if key == 'stream':
-        breeze(180,3100,.38)
-        def bubble():
-            x = clock(rand(.02,.08))
-            return np.sin(TAU*rand(310,1800)*x*(1+3*x))*np.sin(np.pi*x/x[-1])**3*rand(.2,1)
-        scatter(1850,bubble)
     if key == 'fire':
         breeze(46,310,.48+.13*np.sin(6*t))
         breeze(500,3200,.14)
@@ -74,5 +63,5 @@ def environment(key):
 
 
 if __name__ == '__main__':
-    for item in ['forest','night','stream','sea','rain','fire']:
+    for item in ['forest','night','sea','fire']:
         environment(item)

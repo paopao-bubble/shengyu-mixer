@@ -7,6 +7,13 @@
 | `public/icons.js` | [Lucide](https://lucide.dev/) 图标子集，取自 lucide-static 1.91.0 | [ISC 与部分 Feather 图标的 MIT 声明](public/lucide.LICENSE) |
 | `public/SignalsmithStretch.mjs` | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.2，浏览器实时变调 | [MIT](public/stretch.LICENSE) |
 
+## 环境录音
+
+两段录音取自 [Blanket](https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md)，经截取、首尾交叉淡化、音量调整和 Ogg Vorbis 转码。
+
+- 溪流 stream.ogg — [Stream，gluckose](https://freesound.org/people/gluckose/sounds/333987/)，CC0。
+- 听雨 rain.ogg — [Rain，alex36917](https://freesound.org/people/alex36917/sounds/524605/)，Porrumentzio 编辑，[CC BY](https://creativecommons.org/licenses/by/4.0/)。发布含此录音的混音时请保留署名及来源。
+
 ## 运行时安装或下载
 
 - Python 包清单见 [requirements.txt](requirements.txt)，包括 [PyTorch](https://pytorch.org/)、[Demucs](https://github.com/facebookresearch/demucs)、[Flask](https://flask.palletsprojects.com/)、NumPy、SciPy 和 SoundFile。
